@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+
+{% block title %}Home - Django Blog{% endblock %}
+
+{% block content %}
+<div class="posts-container">
+    <h1>Blog Posts</h1>
+    
+    {% if post_list %}
+        {% for post in post_list %}
+            <article class="post-entry">
+                <h2><a href="{% url 'post_detail' post.pk %}">{{ post.title }}</a></h2>
+                <p>{{ post.body|truncatewords:35 }}</p>
+                <a href="{% url 'post_detail' post.pk %}" class="read-more">Continue Reading →</a>
+            </article>
+        {% endfor %}
+    {% else %}
+        <div class="empty-state">
+            <p>No blog posts yet. Be the first to share your thoughts!</p>
+            <a href="{% url 'post_new' %}">Create Your First Post</a>
+        </div>
+    {% endif %}
+</div>
+{% endblock content %}
+```
