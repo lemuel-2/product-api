@@ -499,3 +499,158 @@ git commit -m "feat(app): wire the time scrubber and readout to the cursor"
 git add -A
 git commit -m "test: verify redesign integration and seam"
 ```
+
+---
+
+# Pre-flight revision — 2026-10-16
+
+**Finding.** Workstream B (engine history frames, `stateAt(t)`, cursor-driven
+Gantt/queue/results, drawer + scrubber rendering, tests) is **already
+implemented and green** in the working tree: `engine.js`, `app.js`,
+`test_scheduler.mjs`, `test_render.mjs` — `node --test` reports 26/26 pass.
+Most of Workstream A's CSS is also present: `styles.css` already has
+`.scrubber`, `.readout`, `.running`, `.queue__item--running`, `.history__row`,
+`.history__toggle`, `.gantt__slice--partial`, `.gantt__slice--idle`,
+`--gray-600`, `--text-meta: #525252` (AA), and `.field__control` already sets
+`width:100%; min-width:0` (FE-006 fixed) with small-text contrast at AA
+(FE-001 fixed).
+
+**Ruling.** Tasks B1–B6, A3, A6 and A7 are already satisfied and are **not
+dispatched**. The only missing work is the **app-shell layout**: `index.html`
+is still the flat six-panel `<main class="layout">` with no
+`#history-drawer`/`#history-toggle`, and `styles.css` has no
+`.app-shell`/`.pane`/`.drawer`. Execute Tasks 1–4 below (superseding A1, A2,
+A4, A5, A8, B5-collapse, C1). Isolation: main branch, by owner's explicit
+choice; the app source is untracked so a worktree cannot contain it.
+
+## Task 1: App-shell markup (index.html)
+
+**File:** `index.html` only. Do not touch `styles.css`, `app.js`, `engine.js`.
+
+Requirements:
+
+1. `<main class="layout" id="main-content">` → `<main class="app-shell" id="main-content">`.
+2. Wrap the existing panels into three panes, in this order and grouping:
+   - `<div class="pane pane--setup">` around `section.panel--controls` + `section.panel--processes`
+   - `<div class="pane pane--timeline">` around `section.panel--gantt`
+   - `<div class="pane pane--output">` around `section.panel--queue` + `section.panel--results`
+   Use `<div>` wrappers (the inner `<section aria-labelledby>` panels keep the landmark names; do not add a second labelled region).
+3. Convert `section.panel.panel--history` into the pinned drawer, placed as the
+   **last child of `<main class="app-shell">`** (after the three panes):
+   - `<section class="drawer" id="history-drawer" aria-labelledby="history-heading">`
+   - `<div class="drawer__header">` containing the existing
+     `<h2 class="panel__heading" id="history-heading">Queue history</h2>` and a
+     `<div class="drawer__actions">` holding the two existing toggle buttons
+     `#history-view-frames` / `#history-view-events` (keep their `aria-pressed`)
+     plus a new
+     `<button type="button" class="button" id="history-toggle" aria-expanded="true" aria-controls="history-drawer">Collapse</button>`.
+   - `<div class="drawer__body">` wrapping the existing `#history-frames-view`,
+     `#history-events-view` and `#history-empty`.
+4. Preserve every existing id and class exactly. Keep `#time-scrubber` /
+   `#time-readout` in the controls panel and `#running-process` in the queue
+   panel unchanged. No inline `style` attributes.
+
+Existing ids that must all survive: `main-content`, `algorithm`, `quantum-field`,
+`time-quantum`, `quantum-hint`, `time-scrubber`, `time-readout`, `run-simulation`,
+`step-simulation`, `reset-simulation`, `clear-all`, `simulation-status`,
+`process-form`, `pid`, `arrival-time`, `burst-time`, `priority`, `add-process`,
+`process-form-error`, `process-table`, `process-table-body`, `process-empty`,
+`gantt-chart`, `gantt-track`, `gantt-bars`, `gantt-empty`, `gantt-legend`,
+`ready-queue`, `running-process`, `queue-empty`, `results-summary`,
+`results-table`, `results-table-body`, `avg-completion`, `avg-turnaround`,
+`avg-waiting`, `avg-response`, `history-heading`, `history-view-frames`,
+`history-view-events`, `history-frames-view`, `history-frames`, `history-frames-body`,
+`history-events-view`, `history-events`, `history-empty`, `theme-toggle`,
+`theme-toggle-label`.
+
+New ids this task adds: `history-drawer`, `history-toggle`.
+
+Verification (local server, manual): `python -m http.server 8080`, open
+`http://localhost:8080/`. In the console:
+`document.querySelectorAll('.pane').length === 3`;
+`!!document.getElementById('history-drawer')` and `'history-toggle'` both true;
+`document.getElementById('history-drawer').parentElement === document.getElementById('main-content')`.
+No console errors; add a process and Run — the app still works.
+
+Commit: `git add index.html && git commit -m "refactor(index): app-shell three panes with pinned history drawer" -- index.html`
+
+## Task 2: App-shell + drawer CSS (styles.css)
+
+**File:** `styles.css` only.
+
+Requirements:
+
+1. Replace the `.layout` grid block (currently ~lines 190–220) with `.app-shell`.
+   - `>= 1024px`: a full-height shell that fills the viewport below the header,
+     with three columns `grid-template-columns: minmax(280px,320px) minmax(0,1fr) minmax(300px,360px)`,
+     a bottom drawer row, and panes that scroll **internally**. At 1280x900 the
+     page must not scroll vertically. Prefer `minmax(0,1fr)` / `min-height:0`
+     over hard `calc`.
+   - Delete the now-dead `grid-template-areas` and the
+     `.panel--controls|--processes|--gantt|--queue|--results|--history { grid-area: ... }`
+     rules. Keep the `.panel` card styles, headings and animation delays.
+   - Drop the `max-width: 42rem / 64rem` centering for the shell (full width).
+2. Add layout containers `.pane`, `.pane--setup`, `.pane--timeline`, `.pane--output`:
+   column flex, `gap`, `min-height: 0`, `overflow: auto`.
+3. Add `.drawer`, `.drawer__header`, `.drawer__actions`, `.drawer__body`,
+   and `.drawer.is-collapsed .drawer__body { display: none; }`. Expanded drawer
+   height ~`30vh` (min `180px`); `.drawer__body { overflow: auto; }`; the header
+   is a row with the action cluster right-aligned.
+4. Responsive `< 1024px`: single-column shell, page scrolls vertically, panes do
+   not trap scroll, and the drawer becomes an inline section (no pinned/fixed
+   height) that stays collapsible. The pinned 3-column behaviour applies only at
+   `>= 1024px`.
+5. No horizontal page scroll at 360 / 768 / 1280px.
+6. Do not change colour tokens (`--gray-600` / `--text-meta` already meet AA) and
+   do not edit HTML or JS. Keep the `prefers-reduced-motion` block intact.
+
+Verification (local server, manual): at 1280x900
+`document.documentElement.scrollHeight <= window.innerHeight + 1` and
+`scrollWidth <= window.innerWidth + 1`; add 20 processes and confirm each pane
+scrolls internally; at 360px and 768px `scrollWidth <= window.innerWidth + 1`;
+`document.getElementById('history-drawer').classList.add('is-collapsed')` hides
+the body.
+
+Commit: `git add styles.css && git commit -m "feat(css): app-shell grid and pinned collapsible history drawer" -- styles.css`
+
+## Task 3: Drawer collapse wiring (app.js)
+
+**File:** `app.js` only.
+
+Requirements: in `initUI()`, alongside the existing controls wiring, add a
+guarded handler on `#history-toggle` that toggles `.is-collapsed` on
+`#history-drawer`, sets the button's `aria-expanded` to the inverse, and sets its
+text to `"Expand"` when collapsed / `"Collapse"` when expanded. Every element
+access must be guarded so a missing hook never throws (match the file's existing
+`if (el)` style). The drawer starts expanded (no initial `is-collapsed`). Do not
+change scheduling logic or other render functions.
+
+Verification: `node --test test_scheduler.mjs test_render.mjs` → 26 pass. On the
+served page, clicking Collapse hides the drawer body and sets `aria-expanded`
+to `false`; clicking again restores it.
+
+Commit: `git add app.js && git commit -m "feat(app): wire history drawer collapse toggle" -- app.js`
+
+## Task 4: Integration + accessibility verification
+
+Verification task; fix any defect in its owning file (`index.html`,
+`styles.css`, `app.js`) and commit scoped.
+
+1. Serve `python -m http.server 8080`, open `http://localhost:8080/`.
+2. Contract: every id in spec §10 resolves — `history-drawer`, `history-toggle`,
+   `time-scrubber`, `time-readout`, `running-process`, `history-view-frames`,
+   `history-view-events`, `history-frames-view`, `history-frames-body`,
+   `history-events-view`, `history-events`, `history-empty` — plus all
+   pre-existing ids listed in Task 1.
+3. Behaviour: add `P1 a0 b5`, `P2 a1 b2`, `P3 a2 b1`, algorithm SRTF; Run; drag
+   the scrubber mid-way → the ready queue is non-empty and matches the drawer row
+   for that time; Gantt and results agree; Step advances the cursor by 1;
+   clicking a `.history__row` jumps the cursor.
+4. Layout: at 1280px no page scroll; at 360px and 768px no horizontal scroll;
+   with 20 processes chips wrap and the drawer scrolls internally.
+5. a11y: Tab reaches the scrubber, the drawer toggles and history rows with
+   visible focus; `#history-toggle` toggles `aria-expanded`; `#time-scrubber`
+   carries `aria-valuetext`.
+6. Regression: `node --test test_scheduler.mjs test_render.mjs` all green.
+
+Commit only if fixes were needed.
