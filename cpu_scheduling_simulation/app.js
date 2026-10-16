@@ -570,13 +570,22 @@ function initUI() {
   });
 
   // ...and so does activating a focused one with the keyboard (its tabindex
-  // makes it reachable by Tab; Enter/Space mirrors the click).
+  // makes it reachable by Tab; Enter/Space mirrors the click). The re-render
+  // rebuilds the row list, so restore focus to the replacement row afterwards —
+  // otherwise the focused node is destroyed and focus falls to <body>, dumping
+  // the user back at the top of the tab order on every jump.
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     const target = event.target.closest("[data-time]");
     if (!target) return;
     event.preventDefault();
-    setCursor(target.dataset.time);
+    const time = target.dataset.time;
+    // The tbody / <ol> survive the re-render (only their children are replaced),
+    // so hold onto the container to find the replacement row.
+    const container = target.closest("#history-frames-body, #history-events");
+    setCursor(time);
+    const restored = container && container.querySelector(`[data-time="${time}"]`);
+    if (restored) restored.focus();
   });
 
   const framesBtn = $("#history-view-frames");
