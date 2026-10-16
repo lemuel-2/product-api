@@ -53,7 +53,7 @@
       <div class="field">
         <label class="field__label" for="time-scrubber">Time</label>
         <input type="range" class="scrubber" id="time-scrubber" min="0" max="0" value="0" step="1"
-               aria-label="Simulation time" aria-valuetext="time 0">
+               aria-valuetext="time 0">
         <output class="readout" id="time-readout" for="time-scrubber" aria-live="polite">0</output>
       </div>
 
@@ -150,7 +150,7 @@
     <section class="panel panel--queue" aria-labelledby="queue-heading">
       <h2 class="panel__heading" id="queue-heading">Ready queue</h2>
       <p class="running" id="running-process"></p>
-      <ol class="queue" id="ready-queue" aria-live="polite" aria-label="Ready queue at current step"></ol>
+      <ol class="queue" id="ready-queue" aria-label="Ready queue at current step"></ol>
       <p class="empty-state" id="queue-empty" role="status">Queue is empty.</p>
     </section>
 

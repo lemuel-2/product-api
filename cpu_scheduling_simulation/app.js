@@ -402,7 +402,7 @@ function initUI() {
         framesBody.appendChild(h("tr", {
           class: "history__row", tabindex: "0", "data-time": String(row.start + 1),
         }, [
-          h("td", { class: "data-table__numeric" }, [`${row.start}\u2013${row.end}`]),
+          h("td", { class: "data-table__numeric" }, [`${row.start}\u2013${row.end - 1}`]),
           h("td", null, [row.runningPid || DASH]),
           h("td", null, [row.readyPids.length ? row.readyPids.join(", ") : DASH]),
           h("td", null, [row.event || DASH]),
@@ -418,7 +418,7 @@ function initUI() {
         const at = frame.start + 1; // cursor time the event is observable at
         eventsList.appendChild(h("li", {
           class: "history__row", tabindex: "0", "data-time": String(at),
-        }, [`t${at} \u00b7 ${frame.event} \u00b7 ${frame.pid || DASH}`]));
+        }, [`t${frame.start} \u00b7 ${frame.event} \u00b7 ${frame.pid || DASH}`]));
       }
     }
   }
