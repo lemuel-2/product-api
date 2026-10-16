@@ -395,8 +395,12 @@ function initUI() {
     if (framesBody) {
       framesBody.replaceChildren();
       for (const row of historyFrameRows(history, state.processes)) {
+        // A frame covers ticks [start, end); stateAt(t) returns the frame that
+        // covers tick t-1, so the row's state is the one shown at cursor
+        // start + 1. Keying data-time by start would make clicking the row (and
+        // the scrubber at that time) show the *previous* frame instead.
         framesBody.appendChild(h("tr", {
-          class: "history__row", "data-time": String(row.start),
+          class: "history__row", tabindex: "0", "data-time": String(row.start + 1),
         }, [
           h("td", { class: "data-table__numeric" }, [`${row.start}\u2013${row.end}`]),
           h("td", null, [row.runningPid || DASH]),
@@ -411,9 +415,10 @@ function initUI() {
       eventsList.replaceChildren();
       for (const frame of history) {
         if (frame.event === null) continue;
+        const at = frame.start + 1; // cursor time the event is observable at
         eventsList.appendChild(h("li", {
-          class: "history__row", "data-time": String(frame.start),
-        }, [`t${frame.start} \u00b7 ${frame.event} \u00b7 ${frame.pid || DASH}`]));
+          class: "history__row", tabindex: "0", "data-time": String(at),
+        }, [`t${at} \u00b7 ${frame.event} \u00b7 ${frame.pid || DASH}`]));
       }
     }
   }
@@ -562,6 +567,16 @@ function initUI() {
   document.addEventListener("click", (event) => {
     const target = event.target.closest("[data-time]");
     if (target) setCursor(target.dataset.time);
+  });
+
+  // ...and so does activating a focused one with the keyboard (its tabindex
+  // makes it reachable by Tab; Enter/Space mirrors the click).
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const target = event.target.closest("[data-time]");
+    if (!target) return;
+    event.preventDefault();
+    setCursor(target.dataset.time);
   });
 
   const framesBtn = $("#history-view-frames");
