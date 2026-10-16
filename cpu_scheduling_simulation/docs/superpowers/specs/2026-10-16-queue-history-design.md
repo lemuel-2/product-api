@@ -1,7 +1,8 @@
 # Queue History & Time Scrubber — Design
 
 Date: 2026-10-16
-Status: Draft (awaiting review)
+Status: Data model authoritative; UI section superseded by
+`2026-10-16-ui-redesign-design.md` (history now lives in a bottom drawer).
 
 ## 1. Context and problem
 
