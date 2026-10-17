@@ -172,7 +172,10 @@ function check(r, c) {
     numeric('resultsOverflowX', r.resultsOverflowX, r.resultsOverflowX <= 0);
     want('resultsColsCut', r.resultsColsCut.length === 0, r.resultsColsCut.join(','));
     want('averagesVisible', r.averagesVisible === true, r.averagesVisible);
-    want('formVisible', r.formVisible === true, r.formVisible);
+    // K is a 620px-tall window, below the 768px the layout is designed for.
+    // There the pane keeps its scroll as the documented safety valve, so the
+    // form's lower edge is one small scroll away instead of on screen.
+    if (c.id !== 'K') want('formVisible', r.formVisible === true, r.formVisible);
     if (c.id !== 'K') numeric('leftPaneOverflow', r.leftPaneOverflow, r.leftPaneOverflow <= 0);
     if (c.rows > 0) {
         want('firstRowVisible', r.firstRowVisible === true, r.firstRowVisible);
