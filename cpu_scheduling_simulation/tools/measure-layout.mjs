@@ -11,6 +11,11 @@
 // It needs Chrome at the path in CHROME, and Python on PATH for the static
 // server: the page imports app.js as a module, which file:// blocks.
 //
+// The page loads Geist from Google Fonts with display=swap, and Geist is
+// measurably wider than the fallback, so the harness waits for the font before
+// measuring and refuses to report fallback-font numbers unless passed
+// --allow-fallback-font (they wrap differently, so they are not what users see).
+//
 // Exit code 0 when every assertion holds, 1 otherwise.
 
 import { spawn } from 'node:child_process';
@@ -28,6 +33,7 @@ const shotsArg = process.argv.find((a) => a.startsWith('--shots='));
 const SHOTS_DIR = shotsArg ? resolve(shotsArg.slice('--shots='.length)) : null;
 const onlyArg = process.argv.find((a) => a.startsWith('--only='));
 const ONLY = onlyArg ? onlyArg.slice('--only='.length).split(',').map((s) => s.trim().toUpperCase()) : null;
+const ALLOW_FALLBACK = process.argv.includes('--allow-fallback-font');
 
 // rows, algorithm, viewport, drawer state
 const CASES = [
@@ -101,6 +107,14 @@ const PROBE = `(() => {
     out.toolbarBox = t;
     out.toolbarOnScreen = t.y >= 0 && t.bottom <= innerHeight + 1;
     out.toolbarOverflowsX = toolbar.scrollWidth > toolbar.clientWidth + 1;
+    out.toolbarChildren = [...toolbar.children].map((el) => [
+      (el.className || el.tagName).toString().split(' ')[0],
+      box(el).w, box(el).h,
+    ]);
+    const fs = toolbar.querySelector('.fieldset');
+    out.fieldsetChildren = fs ? [...fs.children].map((el) => [
+      (el.className || el.tagName).toString().split(' ')[0], box(el).w, box(el).h,
+    ]) : null;
   }
   out.controlsInsidePane = !!$('.pane--setup .panel--controls');
   out.runInsidePane = !!$('.pane--setup #run-simulation');
@@ -109,6 +123,13 @@ const PROBE = `(() => {
   const pr = box(pane);
   out.paneBox = pr;
   out.paneScrollTop = pane.scrollTop;
+  const tf = $('#time-scrubber').closest('.field');
+  const tcs = getComputedStyle(tf);
+  out.timeField = {
+    dir: tcs.flexDirection, wrap: tcs.flexWrap, align: tcs.alignItems,
+    h: box(tf).h, w: box(tf).w,
+    scrubber: box($('#time-scrubber')), readout: box($('#time-readout')),
+  };
   out.formBox = form;
   out.formPosition = getComputedStyle($('#process-form')).position;
   out.formVisible = form.y >= pr.y - 1 && form.bottom <= pr.bottom + 1;
@@ -233,6 +254,24 @@ async function main() {
         }
         if (!ready) throw new Error('app.js never finished loading');
         await sleep(900); // let the 700ms rise animation finish
+
+        // Wait for the webfont swap, capped so an offline run cannot hang here.
+        const fontExpr = "Promise.race([document.fonts.ready,"
+            + " new Promise((r) => setTimeout(r, 15000))])"
+            + ".then(() => document.fonts.check('16px Geist')"
+            + " && document.fonts.check('16px \"Geist Mono\"'))";
+        const fontsLoaded = await evaluate(fontExpr);
+        if (!fontsLoaded) {
+            console.log('Geist did not load, so every width below would be the fallback font\'s');
+            console.log('and the wrap decisions would not match what users see.');
+            if (!ALLOW_FALLBACK) {
+                console.log('Re-run with network access, or pass --allow-fallback-font to measure');
+                console.log('the fallback anyway.');
+                process.exitCode = 1;
+                return;
+            }
+            console.log('--allow-fallback-font given: measuring the fallback font anyway.');
+        }
 
         if (SHOTS_DIR) mkdirSync(SHOTS_DIR, { recursive: true });
 
