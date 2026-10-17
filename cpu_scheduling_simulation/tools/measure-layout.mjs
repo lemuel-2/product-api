@@ -7,6 +7,7 @@
 // Run it from cpu_scheduling_simulation:
 //   node tools/measure-layout.mjs
 //   node tools/measure-layout.mjs --shots="%TEMP%\cpusched"
+//   node tools/measure-layout.mjs --keys      (report the Tab order instead)
 //
 // It needs Chrome at the path in CHROME, and Python on PATH for the static
 // server: the page imports app.js as a module, which file:// blocks.
@@ -34,6 +35,7 @@ const SHOTS_DIR = shotsArg ? resolve(shotsArg.slice('--shots='.length)) : null;
 const onlyArg = process.argv.find((a) => a.startsWith('--only='));
 const ONLY = onlyArg ? onlyArg.slice('--only='.length).split(',').map((s) => s.trim().toUpperCase()) : null;
 const ALLOW_FALLBACK = process.argv.includes('--allow-fallback-font');
+const KEYS = process.argv.includes('--keys');
 
 // rows, algorithm, viewport, drawer state
 const CASES = [
@@ -243,19 +245,23 @@ async function main() {
 
         await send('Runtime.enable');
         await send('Page.enable');
-        await send('Page.navigate', { url: `http://127.0.0.1:${HTTP_PORT}/index.html` });
 
         // The app is an ES module and wires its listeners at evaluation time.
         // Importing it from the page is the exact signal that it has run: a
         // repeat import returns the cached module, so this cannot double-run it.
-        let ready = false;
-        for (let i = 0; i < 100 && !ready; i++) {
-            try {
-                ready = await evaluate("import('./app.js').then(() => true)");
-            } catch { /* module still loading */ }
-            if (!ready) await sleep(200);
-        }
-        if (!ready) throw new Error('app.js never finished loading');
+        const reload = async () => {
+            await send('Page.navigate', { url: `http://127.0.0.1:${HTTP_PORT}/index.html` });
+            let ready = false;
+            for (let i = 0; i < 100 && !ready; i++) {
+                try {
+                    ready = await evaluate("import('./app.js').then(() => true)");
+                } catch { /* module still loading */ }
+                if (!ready) await sleep(200);
+            }
+            if (!ready) throw new Error('app.js never finished loading');
+        };
+
+        await reload();
         await sleep(900); // let the 700ms rise animation finish
 
         // Wait for the webfont swap, capped so an offline run cannot hang here.
@@ -277,6 +283,45 @@ async function main() {
         }
 
         if (SHOTS_DIR) mkdirSync(SHOTS_DIR, { recursive: true });
+
+        if (KEYS) {
+            // Tab from a freshly loaded document, which is what "press Tab from
+            // the address bar" means: no click has moved the focus start point.
+            // Round Robin is selected through the value, not the mouse, so the
+            // quantum field is in the ring too.
+            await send('Emulation.setDeviceMetricsOverride',
+                { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
+            await reload();
+            await sleep(400);
+            await evaluate(`(() => {
+  const a = document.querySelector('#algorithm');
+  a.value = 'rr';
+  a.dispatchEvent(new Event('change', { bubbles: true }));
+  return true;
+})()`);
+            const focus = () => evaluate(`(() => {
+  const el = document.activeElement;
+  if (!el) return null;
+  const cs = getComputedStyle(el);
+  return {
+    tag: el.tagName.toLowerCase(),
+    id: el.id || null,
+    text: (el.textContent || '').trim().slice(0, 20),
+    label: el.getAttribute('aria-label'),
+    focusVisible: (cs.outlineStyle !== 'none' && cs.outlineWidth !== '0px')
+      || cs.boxShadow !== 'none',
+  };
+})()`);
+            console.log(`start: ${JSON.stringify(await focus())}`);
+            for (let i = 1; i <= 12; i++) {
+                const key = { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 };
+                await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key });
+                await send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+                await sleep(60);
+                console.log(`${String(i).padStart(2)}: ${JSON.stringify(await focus())}`);
+            }
+            return;
+        }
 
         let failures = 0;
         for (const c of (ONLY ? CASES.filter((x) => ONLY.includes(x.id)) : CASES)) {
