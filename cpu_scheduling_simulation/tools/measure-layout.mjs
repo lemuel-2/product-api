@@ -324,7 +324,15 @@ async function main() {
         }
 
         let failures = 0;
-        for (const c of (ONLY ? CASES.filter((x) => ONLY.includes(x.id)) : CASES)) {
+        const selected = ONLY ? CASES.filter((x) => ONLY.includes(x.id)) : CASES;
+        if (!selected.length) {
+            console.log(`--only=${ONLY.join(',')} matches no case; known cases are`
+                + ` ${CASES.map((c) => c.id).join(', ')}.`);
+            process.exitCode = 1;
+            return;
+        }
+        if (ONLY) console.log(`running ${selected.length} of ${CASES.length} cases\n`);
+        for (const c of selected) {
             await send('Emulation.setDeviceMetricsOverride',
                 { width: c.width, height: c.height, deviceScaleFactor: 1, mobile: false });
             await sleep(250);
@@ -349,7 +357,9 @@ async function main() {
             for (const e of errors) console.log(`  ${e}`);
             failures += 1;
         }
-        console.log(failures ? `\n${failures} case(s) failed` : '\nall cases pass');
+        console.log(failures
+            ? `\n${failures} of ${selected.length} case(s) failed`
+            : `\nall ${selected.length} case(s) pass`);
         process.exitCode = failures ? 1 : 0;
     } finally {
         try { ws?.close(); } catch { /* already closed */ }
