@@ -222,7 +222,7 @@ body::before {
   .app-shell {
     flex: 1 1 auto;
     min-height: 0;
-    grid-template-columns: minmax(280px, 320px) minmax(0, 1fr) minmax(300px, 360px);
+    grid-template-columns: minmax(280px, 320px) minmax(0, 1fr) minmax(320px, 440px);
     grid-template-rows: minmax(0, 1fr) auto;
     grid-template-areas:
       "setup    timeline output"
@@ -446,7 +446,22 @@ body::before {
 }
 
 /* ---------- Process form ---------- */
-.process-form { margin-bottom: var(--space-2); }
+/* The form sticks to the top of the pane, so Add process is always on
+   screen while the process list scrolls under it. */
+.process-form {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  background: var(--bg);
+}
+/* Grid gap owns the spacing; the stacked-field margin would double it. */
+.process-form .field { margin-bottom: 0; }
+.process-form .button--block { grid-column: 1 / -1; }
 
 .form-error {
   margin-bottom: var(--space-3);
@@ -510,6 +525,97 @@ body::before {
 .data-table__actions-head,
 .data-table td.data-table__actions { text-align: right; }
 .data-table__numeric { font-family: var(--font-mono); }
+
+/* Metrics table: tighter cells so all five columns fit the narrow output
+   column, which keeps the table free of sideways scroll. */
+.data-table--results th,
+.data-table--results td { padding: var(--space-1) var(--space-2); }
+
+/* ---------- Results: pinned averages ---------- */
+/* The averages sit above the row list, outside its scroll area, so the
+   summary numbers never move while the rows scroll under them. One line
+   tall: the word "Average" labels the row, the four metrics share the rest. */
+.averages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--gray-50);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+}
+.averages__title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-meta);
+}
+.averages__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4rem, 1fr));
+  flex: 1 1 auto;
+  gap: var(--space-2);
+  margin: 0;
+}
+.averages__item { min-width: 0; }
+.averages__label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-meta);
+}
+.averages__value {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+/* Heading and progress badge share one line, so the row list keeps the
+   height the badge would otherwise take. */
+.panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.panel__head .panel__heading { margin-bottom: 0; }
+
+/* Pinned output pane: averages, summary and column headers hold their place
+   and only the row list scrolls, so a long run never forces the metrics to be
+   hunted for. The pane keeps its own scroll as a safety valve for windows too
+   short to fit the panel at all; it never clips. */
+@media (min-width: 1024px) {
+  .panel--results {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .panel--results > :not(.table-scroll) { flex: 0 0 auto; }
+  .panel--results .table-scroll {
+    flex: 1 1 auto;
+    /* ponytail: this floor is a compromise. Higher shows more rows when the
+       window is squeezed (drawer expanded on a 768px screen), lower risks the
+       pane scrollbar returning. It is the pane's scroll, not clipping, that
+       absorbs the difference. */
+    min-height: 4rem;
+    overflow: auto;
+  }
+  .data-table--results thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+}
 
 /* ---------- Gantt ---------- */
 .gantt {
