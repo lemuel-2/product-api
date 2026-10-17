@@ -274,10 +274,12 @@ body::before {
 
 @media (min-width: 1024px) {
   .drawer { grid-area: history; }
-  /* Pinned height only while expanded; collapsed shrinks to its header. */
+  /* Pinned height only while expanded. The toolbar row above the panes comes
+     out of this budget, so the drawer is 20vh rather than 30vh; the floor
+     keeps it usable on short viewports. */
   .drawer:not(.is-collapsed) {
-    height: 30vh;
-    min-height: 180px;
+    height: 20vh;
+    min-height: 160px;
   }
 }
 
