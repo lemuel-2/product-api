@@ -138,21 +138,37 @@ is needed beyond the move.
 - The `01 — CONTROLS` heading stays, with `margin-bottom: 0`. Keeping it holds
   the CSS panel counter steady, so Processes stays `02`, Gantt `03`, Queue `04`,
   Results `05`, History `06`.
-- Each `.field` inside the toolbar lays out as a row: label left, control right,
-  `gap: var(--space-2)`, `margin-bottom: 0`, label `white-space: nowrap`.
+- Each `.field` inside the toolbar lays out as a row: control on the right, with
+  `gap: var(--space-2)` and `margin-bottom: 0`. The label goes visually hidden,
+  as the measured note below explains.
 - The form controls stop stretching: `.field__control { width: auto }` inside
   the toolbar so the select and the quantum input size to their content instead
-  of 100%.
-- The time field flexes to absorb leftover width (`flex: 1 1 10rem`), selected
+  of 100%, and the quantum input is capped at `4rem`, because a number input's
+  intrinsic width is about 180px.
+- The time field flexes to absorb leftover width (`flex: 1 1 4rem`), selected
   with `.field:has(.scrubber)`, a selector form already used at
   `styles.css:356`. Inside it the scrubber also flexes
-  (`width: auto; flex: 1 1 8rem`) and the readout loses its top margin.
-- The quantum hint text becomes visually hidden in toolbar mode only, matching
-  the existing `.sr-only` pattern at `styles.css:133`, so it stays in the
-  accessibility tree and stays referenced by `aria-describedby`. Below 1024px it
-  remains visible as it is today.
+  (`width: auto; flex: 1 1 6rem`), and the readout loses its top margin and
+  gains `white-space: nowrap`, without which it wrapped to two lines and doubled
+  the row's height.
+- The algorithm label, the time label, the fieldset legend and the quantum hint
+  text all become visually hidden in toolbar mode, matching the existing
+  `.sr-only` pattern at `styles.css:133`. They stay in the accessibility tree,
+  each label still names its control, and the hint stays referenced by
+  `aria-describedby`. Below 1024px every one of them remains visible as it is
+  today.
 - `.button-row { margin: 0 }` and the status badge gets `margin-left: auto`, so
   the badge sits at the right end of the row.
+
+**Measured note, added during implementation (2026-10-17).** With Geist
+actually loaded — the page fetches it from Google Fonts, and it is about 7%
+wider than the fallback — the toolbar's contents needed roughly 1120px at a
+1024px-wide window with the labels on screen, so the row wrapped. Hiding the
+labels as described above brings it to about 890px for the five algorithms
+without the quantum field and about 950px with Round Robin's quantum field
+showing, both inside the 960px available, and the row lands at 60px tall. The
+selected algorithm and the time readout already say what those controls are, and
+every label survives for assistive technology.
 
 ## 8. Left pane
 
